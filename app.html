@@ -252,7 +252,6 @@ const DEFAULT_STAFF = {
   '정은진':'C', '명윤아':'C', '윤경애':'C',
   '장정숙':'B', '임인숙':'B', '이미화':'B'
 };
-const DEFAULT_DAY_ONLY = '이안희';   // 주간 전담
 
 const TIME  = { dayIn:'09:00', dayOut:'18:00', nightIn:'17:30', nightOut:'09:00' };
 const LABEL = { day:'데이', night:'나이트', off:'휴무', leave:'연차' };
@@ -280,7 +279,17 @@ const store = {
 const BUILT_IN = {
   "2026-07": {
     "shifts": "ODDNNOODDNNOODDNNOODDNNOODDNNOO",
-    "dayOnlyOff": [4, 8, 12, 16, 20, 22, 24, 28, 30]
+    "people": {
+      "이안희": "DDDODDDODDDODDDODDDODODODDDODOD",
+      "엄선자": "ODDNNOODDNNOODDNNOODDNNOODDNNOO",
+      "김명숙": "ODDNNOODDNNOODDNNOODDNNOODDNNOO",
+      "장정숙": "DNNOODDNNOODDNNOODDNNOODDNNOODD",
+      "임인숙": "DNNOODDNNOODDNNOODDNNOODDNNOODD",
+      "이미화": "DNNOODDNNOODDNNOODDNNOODDNNOODD",
+      "정은진": "NOODDNNOODDNNOODDNNOODDNNOODDNN",
+      "명윤아": "NOODDNNOODDNNOODDNNOODDNNOODDNN",
+      "윤경애": "NOODDNNOODDNNOODDNNOODDNNOODDNN"
+    }
   }
 };
 
@@ -300,28 +309,23 @@ function monthlyShift(d) {
 
 // 그 달의 직원 명단 (없으면 기본 명단)
 const staffOf     = d => (monthlyData[monthKey(d)] || {}).staff || DEFAULT_STAFF;
-const dayOnlyName = d => (monthlyData[monthKey(d)] || {}).dayOnlyName || DEFAULT_DAY_ONLY;
 const myTeamOn    = d => staffOf(d)[ME] || 'A';
 
 const shiftOf = d => overrides[key(d)]           // 1층: 손으로 고친 날
                   || monthlyShift(d)             // 2층: 넣어둔 근무표
                   || teamShift(myTeamOn(d), d);  // 3층: 6일 주기 계산
 
-// 주간 전담은 근무표를 넣은 달에만 이름을 띄운다.
-// 데이터가 없으면 틀리게 보여주느니 아예 안 보여준다.
-function dayOnlyWorks(d) {
-  const rec = monthlyData[monthKey(d)];
-  if (!rec || !rec.dayOnlyOff) return false;
-  return !rec.dayOnlyOff.includes(d.getDate());
-}
 
+// 같이 일하는 사람은 계산하지 않고 근무표에서 직접 읽는다.
+// 조 순환이 달마다 밀릴 수 있어 계산식으로는 틀린다.
 function coworkers(d) {
   const s = shiftOf(d);
   if (s === 'off' || s === 'leave') return [];
-  const staff = staffOf(d);
-  const list = Object.keys(staff).filter(n => n !== ME && teamShift(staff[n], d) === s);
-  if (s === 'day' && dayOnlyWorks(d)) list.push(dayOnlyName(d));
-  return list;
+  const rec = monthlyData[monthKey(d)];
+  if (!rec || !rec.people) return [];        // 근무표가 없으면 이름을 띄우지 않는다
+  const i = d.getDate() - 1;
+  return Object.keys(rec.people)
+    .filter(n => CHAR2SHIFT[(rec.people[n] || '')[i]] === s);
 }
 
 function scheduleOf(d) {
